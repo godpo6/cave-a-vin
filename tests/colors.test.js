@@ -22,7 +22,7 @@ const contrast = (a, b) => {
 };
 
 // WCAG: 4.5 for a text, 3 for an icon.
-const NEEDED = [['on-wine', 'wine', 4.5], ['accent', 'card', 4.5], ['accent', 'bg', 4.5], ['ink', 'tint', 4.5], ['accent', 'tint', 3]];
+const NEEDED = [['on-wine', 'wine', 4.5], ['accent', 'card', 4.5], ['accent', 'bg', 4.5], ['ink', 'tint', 4.5], ['accent', 'tint', 3], ['ink', 'alert', 4.5]];
 
 await test('the texts are readable in the color of every wine, in both themes', () => {
   equal([contrast('#fff', '#000'), contrast('#777', '#777')], [21, 1]);
@@ -36,4 +36,9 @@ await test('the texts are readable in the color of every wine, in both themes', 
     }
   }
   equal(weak, []);
+});
+await test('an error and a deletion never take the color of a wine', () => {
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selectors]) => /\.(?:problem|danger)\b/.test(selectors));
+  equal(rules.length > 1, true);
+  equal(rules.filter(([, , rule]) => /var\(--(?:wine|on-wine|accent|tint)\)/.test(rule)).map(([, selectors]) => selectors.trim()), []);
 });

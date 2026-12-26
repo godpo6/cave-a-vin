@@ -2,12 +2,12 @@
 :root {
   color-scheme: light dark;
   --bg: #f8f4f5; --card: #fff; --ink: #24161b; --soft: #6f5b62; --line: #eadfe3; --hole: #efe4e8;
-  --wood: #c79a6b; --due: #a85c00; --mark: #d97a00; --bad: #b3261e; --on-bad: #fff;
+  --wood: #c79a6b; --due: #a85c00; --mark: #d97a00; --bad: #b3261e; --on-bad: #fff; --alert: #f6dfe6;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #160e11; --card: #23181c; --ink: #f5ebee; --soft: #b9a5ac; --line: #3a2a30; --hole: #35262c;
-    --wood: #7d5b3b; --due: #ffb14a; --mark: #ffb14a; --bad: #ffb4ab; --on-bad: #5c0b07;
+    --wood: #7d5b3b; --due: #ffb14a; --mark: #ffb14a; --bad: #ffb4ab; --on-bad: #5c0b07; --alert: #53233a;
   }
 }
 /* The color of the wine shown, or of the only one filtered: "wine" fills the buttons, "accent" is for texts and outlines, "tint" for what is
@@ -62,7 +62,7 @@ h1 small { display: block; font-size: .9rem; font-weight: 400; color: var(--soft
 #cellar span { line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #back { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-left: -.6rem; border-radius: 50%; }
 #sync { flex: none; display: flex; align-items: center; justify-content: center; gap: .4rem; min-width: 2.75rem; height: 2.75rem; border-radius: 1.4rem; }
-#sync.problem { padding: 0 .9rem; background: var(--tint); font-size: .9rem; font-weight: 600; }
+#sync.problem { padding: 0 .9rem; background: var(--alert); font-size: .9rem; font-weight: 600; }
 #sync.quiet span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #sync.running svg { animation: turn 1.2s linear infinite; }
 @keyframes turn { to { transform: rotate(-360deg); } }
