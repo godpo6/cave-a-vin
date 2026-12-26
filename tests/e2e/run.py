@@ -49,6 +49,14 @@ def equal(actual, expected):
         raise AssertionError(f'{actual!r} != {expected!r}')
 
 
+def wait_for(condition, what):
+    deadline = time.time() + 12
+    while not condition():
+        if time.time() > deadline:
+            raise AssertionError(f'timed out waiting for: {what}')
+        time.sleep(.1)
+
+
 class Page:
     """The app in a browser, with the helpers above available to scripts."""
 
@@ -498,13 +506,6 @@ def several_cellars(browser):
     def choose(name):
         page.js(f"tab('plan'); $('#cellar').click(); press({json.dumps(name)})")
 
-    def wait_for(condition, what):
-        deadline = time.time() + 12
-        while not condition():
-            if time.time() > deadline:
-                raise AssertionError(f'timed out waiting for: {what}')
-            time.sleep(.1)
-
     with two_devices() as (hub, first, second):
         page.open(first)
         page.js("add(0, { name: 'Vin maison' });" + SET_UP)
@@ -851,13 +852,6 @@ def wishlist(browser):
     wishes = "tab('wishes'); return [...document.querySelectorAll('.wish')].map(title)"
     more = "const fill = (fields) => { for (const [k, v] of Object.entries(fields)) $(`dialog [name=${k}]`).value = v; };"
 
-    def wait_for(condition, what):
-        deadline = time.time() + 12
-        while not condition():
-            if time.time() > deadline:
-                raise AssertionError(f'timed out waiting for: {what}')
-            time.sleep(.1)
-
     with two_devices() as (hub, first, second):
         def shared():
             return json.loads(base64.b64decode(hub.content)).get('wishes', [])
@@ -996,6 +990,9 @@ def taken_along(browser):
         equal(page.js("tab('history'); return document.querySelectorAll('main .row').length"), 0)
         equal(page.js("tab('list'); return [...document.querySelectorAll('main .section, main .amount')].map((n) => n.textContent)"), ['3 emportées'] + ['1 emportée'] * 3)
 
+        shared = lambda: json.loads(base64.b64decode(hub.content))['bottles']
+        wait_for(lambda: sum('away' in b for b in shared()) == 3, 'the bottles taken along to be sent')
+
         # The meal is already filled in. The place can be corrected, and stays with the bottle.
         page.open(second)
         page.js(SET_UP)
@@ -1013,6 +1010,7 @@ def taken_along(browser):
         page.js("press('Vin oublié', 'main'); press('Remettre en cave')")
         page.count(1, 'the bottle brought back')
         equal(page.js(f"return [$('main > .section').textContent, {rows}]"), ['Non rangées (1)', [['Vin oublié', 'Non rangée']]])
+        wait_for(lambda: not any('away' in b for b in shared()), 'the outcome to be sent')
         page.open(first)
         browser.wait("document.querySelectorAll('main .bottle').length === 1 && !document.querySelector('main .away')", 'the outcome on the first device')
 
