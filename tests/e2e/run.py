@@ -1022,6 +1022,35 @@ def taken_along(browser):
         browser.wait("document.querySelectorAll('main .bottle').length === 1 && !document.querySelector('main .away')", 'the outcome on the first device')
 
 
+def journal_search(browser):
+    """The journal has a search and filters of its own."""
+    page = Page(browser)
+    drink = "const drink = (n, button, fields) => { slot(n).click(); press(button); for (const [k, v] of Object.entries(fields)) $(`dialog [name=${k}]`).value = v; press('Valider'); };"
+    rows = "[...document.querySelectorAll('main .row')].map(title)"
+    sections = "[...document.querySelectorAll('main .section')].map((n) => n.textContent)"
+    chips = "[...document.querySelectorAll('#chips button')].map((b) => b.textContent)"
+    with closing(static(ROOT / 'app')) as site:
+        page.open(f'http://127.0.0.1:{site.port}/')
+        equal(page.js("tab('history'); return $('#filters').checkVisibility()"), False)  # nothing to search yet
+        page.js("tab('plan'); add(0, { name: 'Vin de fête', vintage: 2010 }); add(1, { name: 'Vin offert', color: 'blanc' }); add(2, { name: 'Vin gardé' });" + drink
+                + "drink(0, \"J'ai bu cette bouteille\", { day: '2023-12-25', occasion: 'Noël', dishes: 'Gigot, gratin' });"
+                "drink(1, \"J'ai offert cette bouteille\", { day: '2024-03-01', to: 'Camille' })")
+        page.js("tab('history'); typed('#search', 'GIGOT decembre', 'input')")
+        equal(page.js(f"return [{rows}, {sections}, $('main .help').textContent]"), [['Vin de fête 2010'], ['décembre 2023'], '1 bouteille'])
+        equal(page.js("typed('#search', 'rien de tel', 'input'); return $('main').textContent"), 'Aucune bouteille.')
+
+        # The cellar and its wines keep their own search.
+        equal(page.js(f"tab('list'); return [$('#search').value, {rows}.length]"), ['', 3])
+        page.js("typed('#search', 'gardé', 'input'); filter('color', 'rouge'); $('dialog').close(); tab('history')")
+        equal(page.js(f"return [$('#search').value, $('#search').getAttribute('aria-label'), {chips}]"), ['rien de tel', 'Rechercher dans le carnet', []])
+        page.js("typed('#search', '', 'input'); $('#open-filters').click(); filter('outcome', 'given')")
+        equal(page.js(f"return [$('dialog .primary').textContent, Boolean($('dialog [name=due]')), {rows}]"), ['Voir 1 bouteille', False, ['Vin offert']])
+        page.js("filter('outcome', 'drunk'); filter('year', '2023'); $('dialog .primary').click()")
+        equal(page.js(f"return [{rows}, {chips}]"), [['Vin de fête 2010'], ['Bue, venant de la cave', 'Offerte', '2023', 'Tout effacer']])
+        equal(page.js(f"press('Tout effacer', '#chips'); return [{rows}.length, $('main .help')]"), [2, None])
+        equal(page.js(f"tab('list'); return [$('#search').value, {chips}, {rows}]"), ['gardé', ['Rouge'], ['Vin gardé']])
+
+
 # Draws a fictional label, slightly tilted, and gives it to the form as a photo.
 PHOTO = """const photo = (lines) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 900 }), c = canvas.getContext('2d');
@@ -1462,7 +1491,7 @@ def run(browser_class, scenario, again=''):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, taken_along, updates, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, taken_along, journal_search, updates, wines, two_photos)
 
 
 def main(names):
