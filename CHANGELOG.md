@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.20.0 - 2026-12-26
+
 ### Added
 
 - A bottle can be taken along to a meal: it leaves its slot, without counting as drunk. After the meal, it is recorded as drunk with the day,
