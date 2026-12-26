@@ -5,6 +5,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+## 0.21.0 - 2026-12-26
+
 ### Changed
 
 - The journal has a search and filters of its own: by the wine, but also by place, occasion, dishes, impressions, rating, year, and what became
