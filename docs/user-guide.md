@@ -182,6 +182,7 @@ next year at the latest.
     "2019" only show the reds of 2019.
   - The active filters are shown below the search. Tap one to remove it, or "Clear all".
   - The food pairings of a wine are split into dishes: "Lamb, game and cheese" gives three.
+- **Colors**: the screen of a wine takes its color, such as yellow for a white one. So does the whole screen when a single color is filtered.
 - **In "Journal"**: it has a search and filters of its own, which leave those of "Cellar" and "Wines" as they are. The search also covers the
   place, the occasion, the dishes, the impressions, whom the bottle was given to, and the date: "christmas 2024" or "lamb december". The filters
   are what became of the bottle, its rating, the year, the place, the occasion, the dishes, whom it was given to, and those of the wine.

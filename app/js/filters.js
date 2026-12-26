@@ -25,6 +25,10 @@ export function matchesGone(bottle, query, { values = {} } = {}, date = '') {
   return passes(bottle, values) && hasWords(fold([...described(bottle), place, occasion, eaten, comment, givenTo, date].join(' ')), query);
 }
 
+// The color of the screen: the one filtered, if there is only one.
+/** @param {Partial<Filters>} filters */
+export const filteredColor = ({ values }) => (values?.color?.length === 1 ? values.color[0] : '');
+
 /** @param {BottleView} bottle */
 const described = (bottle) => [bottle.name, bottle.producer, bottle.appellation, bottle.vintage, bottle.notes, bottle.wineNotes, bottle.town, bottle.pairings, ...grapesOf(bottle).map(({ name }) => name)];
 

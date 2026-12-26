@@ -1051,6 +1051,31 @@ def journal_search(browser):
         equal(page.js(f"tab('list'); return [$('#search').value, {chips}, {rows}]"), ['gardé', ['Rouge'], ['Vin gardé']])
 
 
+def wine_colors(browser):
+    """The display follows the color of the wine shown, or the only one filtered."""
+    page = Page(browser)
+    painted = "const fill = (s) => getComputedStyle($(s)).backgroundColor; const screen = () => fill('#add'); const sheet = () => fill('dialog .primary');"
+    with closing(static(ROOT / 'app')) as site:
+        page.open(f'http://127.0.0.1:{site.port}/')
+        page.js("add(0, { name: 'Vin rouge' }); add(1, { name: 'Vin blanc', color: 'blanc' }); add(2, { name: 'Vin rosé', color: 'rose' })")
+        red, white, pink = page.js(painted + "return [0, 1, 2].map((n) => { slot(n).click(); const color = sheet(); $('dialog').close(); return color; })")
+        equal(len({red, white, pink}), 3)
+        equal(page.js(painted + "return screen()"), red)
+        # A question asked from the sheet and a form keep the color. The form follows the one being chosen.
+        equal(page.js(painted + "slot(1).click(); press('Modifier'); const before = sheet(); $('dialog [name=color][value=rose]').click(); return [before, sheet(), screen()]"), [white, pink, red])
+        page.js("$('dialog').close(); slot(1).click(); press('Supprimer')")
+        equal(page.js("const color = $('dialog').dataset.color; $('dialog').close(); return color"), 'blanc')
+        # A new bottle, or what is not about a wine, has the usual color again.
+        equal(page.js(painted + "$('#add').click(); const color = sheet(); $('dialog').close(); return color"), red)
+
+        # Filtered: the whole screen, but the sheet of a red wine stays red, and so do the other tabs.
+        page.js("filter('color', 'blanc'); $('dialog').close()")
+        equal(page.js(painted + "slot(0).click(); return [screen(), sheet()]"), [white, red])
+        equal(page.js(painted + "$('dialog').close(); tab('wishes'); const other = screen(); tab('list'); return [other, screen()]"), [red, white])
+        page.js("$('#open-filters').click(); filter('color', 'rose')")
+        equal(page.js(painted + "return [screen(), sheet()]"), [red, red])  # two colors: neither
+
+
 # Draws a fictional label, slightly tilted, and gives it to the form as a photo.
 PHOTO = """const photo = (lines) => {
   const canvas = Object.assign(document.createElement('canvas'), { width: 900, height: 900 }), c = canvas.getContext('2d');
@@ -1491,7 +1516,7 @@ def run(browser_class, scenario, again=''):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, taken_along, journal_search, updates, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, taken_along, journal_search, wine_colors, updates, wines, two_photos)
 
 
 def main(names):

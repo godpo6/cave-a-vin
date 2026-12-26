@@ -419,6 +419,9 @@ await test('the dishes eaten with a bottle are told and corrected, without chang
   cave.changeOutside(c, o.id, { ...evening, dishes: 'Sole' });
   equal([o.dishes, cave.parseBackup(JSON.stringify(cave.backup(c))).bottles.find((x) => x.id === o.id).dishes], ['Sole', 'Sole']);
 });
+await test('the screen takes the color filtered, if there is only one', () => {
+  equal([{}, { values: {} }, { values: { color: [] } }, { values: { color: ['blanc'], town: ['x'] } }, { values: { color: ['blanc', 'rouge'] } }].map(cave.filteredColor), ['', '', '', 'blanc', '']);
+});
 await test('the journal is searched and filtered by the wine and by what was told of the bottle', () => {
   const c = cave.createCellar();
   const [a, b, d] = cave.addBottles(c, wine, 3);
