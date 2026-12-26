@@ -337,6 +337,83 @@ await test('correcting a bottle drunk elsewhere leaves the cellar alone, unless 
   equal(b.updatedAt, before); // nothing changed, nothing to send
   throws(() => cave.changeOutside(c, mine.id, evening), 'noBottle');
 });
+const dinner = { day: '2026-03-07', place: ' Chez Camille ', occasion: ' Dîner ' };
+await test('a bottle taken along leaves its slot, and is neither in the cellar nor in the journal', () => {
+  const c = cave.createCellar(1, 8);
+  const [a, b] = cave.addBottles(c, wine, 2, first(c));
+  cave.takeAlong(c, a.id, dinner);
+  equal([a.position, a.away, a.consumedAt], [null, { day: '2026-03-07', place: 'Chez Camille', occasion: 'Dîner' }, undefined]);
+  equal([cave.stock(c).map((x) => x.id), cave.unplaced(c).length, cave.history(c).length, cave.away(c).map((x) => [x.id, x.name])], [[b.id], 0, 0, [[a.id, 'Château Test']]]);
+  equal(cave.wines(c).map((v) => [v.stock.length, v.away.length, v.drunk.length]), [[1, 1, 0]]);
+  // Its slot is free for another one.
+  cave.moveBottle(c, b.id, first(c));
+  equal([cave.stock(c)[0].position, cave.away(c).length], [first(c), 1]);
+  // The same meal again changes nothing, so that nothing is sent.
+  const before = a.updatedAt;
+  cave.takeAlong(c, a.id, dinner);
+  equal(a.updatedAt, before);
+  cave.takeAlong(c, a.id);
+  equal([a.updatedAt > before, cave.awayFor(cave.away(c)[0])], [true, { day: '', place: '', occasion: '' }]);
+  for (const day of ['2026-02-30', 'demain', '2026-3-7']) throws(() => cave.takeAlong(c, a.id, { day }), 'mealDate');
+  cave.takeAlong(c, a.id, { day: '2999-01-01' }); // a meal to come
+  cave.drinkBottle(c, b.id);
+  throws(() => cave.takeAlong(c, b.id, dinner), 'alreadyDrunk');
+  // A wine whose only bottle is away is still known.
+  cave.deleteBottle(c, b.id);
+  equal(cave.wines(c).map((v) => [v.stock.length, v.away.length]), [[0, 1]]);
+  cave.deleteBottle(c, a.id);
+  equal([cave.away(c).length, cave.wines(c).length], [0, 0]);
+});
+await test('a bottle taken along is then drunk, given or brought back', () => {
+  const c = cave.createCellar(1, 8);
+  const [a, b, d] = cave.addBottles(c, wine, 3, first(c));
+  for (const { id } of [a, b, d]) cave.takeAlong(c, id, dinner);
+  cave.drinkBottle(c, a.id, 5, 'Parfait', '2026-03-07', 'Dîner', ' Chez Camille ');
+  equal([a.away, a.place, a.occasion, a.rating, a.consumedAt, cave.isOutside(a)], [undefined, 'Chez Camille', 'Dîner', 5, '2026-03-07T12:00:00.000Z', false]);
+  cave.giveBottle(c, b.id, 'Camille', 'Dîner', '2026-03-07');
+  equal([b.away, b.place, b.given], [undefined, undefined, true]);
+  equal(cave.wines(c).map((v) => [v.stock.length, v.away.length, v.drunk.length, v.given.length, v.outside.length]), [[0, 1, 1, 1, 0]]);
+  cave.putBack(c, d.id);
+  equal([d.away, d.position, cave.unplaced(c).map((x) => x.id)], [undefined, null, [d.id]]);
+  throws(() => cave.putBack(c, d.id), 'noBottle');
+  // Recorded as drunk by mistake: nothing is left of the meal.
+  cave.putBack(c, a.id);
+  equal([a.place, a.away, cave.unplaced(c).length], [undefined, undefined, 2]);
+});
+await test('the day of the meal is suggested once it has come, and the next meal is first', () => {
+  const c = cave.createCellar();
+  const [a, b, d] = cave.addBottles(c, wine, 3);
+  equal(cave.leavingDay(a), cave.localDay());
+  cave.takeAlong(c, a.id);
+  cave.takeAlong(c, b.id, { day: '2999-01-01' });
+  cave.takeAlong(c, d.id, dinner);
+  equal([a, b, d].map(cave.leavingDay), [cave.localDay(), cave.localDay(), '2026-03-07']);
+  equal(cave.away(c).map((x) => x.id), [d.id, b.id, a.id]);
+  // Whatever a file holds, it is only text.
+  for (const away of ['x', { day: 3, place: {}, occasion: null }, { day: '2026-02-30' }]) equal(cave.awayFor({ away }), { day: '', place: '', occasion: '' });
+});
+await test('a bottle taken along is kept by backups and merges, and an earlier version can place it', () => {
+  const c = cave.createCellar(1, 8);
+  const [a, b] = cave.addBottles(c, wine, 2, first(c));
+  const other = structuredClone(c);
+  cave.takeAlong(c, a.id, dinner);
+  for (const state of [cave.merge(c, other), cave.merge(other, c), cave.parseBackup(JSON.stringify(cave.backup(c)))]) {
+    equal([state.version, cave.away(state).map((x) => cave.awayFor(x).place), cave.stock(state).length], [2, ['Chez Camille'], 1]);
+  }
+  // An earlier version only sees an unplaced bottle, and leaves "away" in it.
+  a.position = first(c);
+  equal([cave.away(c).length, cave.stock(c).length], [0, 2]);
+  cave.moveBottle(c, a.id, null);
+  equal([a.away, cave.unplaced(c).length], [undefined, 1]);
+  // The same when another bottle takes its slot, by a move or by a merge.
+  Object.assign(a, { away: dinner, position: first(c) });
+  cave.moveBottle(c, b.id, null);
+  cave.moveBottle(c, b.id, first(c));
+  equal([a.away, a.position], [undefined, null]);
+  Object.assign(a, { away: dinner, position: first(c), updatedAt: '2020-01-01T00:00:00.000Z' });
+  cave.repair(c);
+  equal([a.away, cave.unplaced(c).map((x) => x.id)], [undefined, [a.id]]);
+});
 await test('a bottle drunk elsewhere is kept by backups, merges, and versions that do not know it', () => {
   const c = cave.createCellar();
   const b = cave.addOutside(c, evening);

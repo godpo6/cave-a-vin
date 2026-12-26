@@ -2,7 +2,7 @@
 
 import { AppError } from './errors.js';
 import { FORMAT } from './format.js';
-import { bottlesOf, bySlot, canonical, COLORS, freeShelfName, grapesOf, isOutside, LEVELS, localDay, MAX_CAPACITY, newId, now, photoOf, photoRecord, SIDES, shelves, slotKey, stamp, stored, wineIdFor, wineKey, wishes } from './records.js';
+import { bottlesOf, bySlot, canonical, COLORS, freeShelfName, grapesOf, isAway, isDay, isOutside, LEVELS, localDay, MAX_CAPACITY, newId, now, photoOf, photoRecord, SIDES, shelves, slotKey, stamp, stored, wineIdFor, wineKey, wishes } from './records.js';
 import { fold, spaced } from './text.js';
 
 const TEXT_FIELDS = ['name', 'producer', 'appellation', 'notes'];
@@ -216,7 +216,7 @@ export function updateBottle(state, id, fields, all = false) {
  * @param {Position | null} position
  */
 export function moveBottle(state, id, position) {
-  const bottle = findInStock(state, id);
+  const bottle = findNotGone(state, id);
   if (position) {
     const shelf = findShelf(state, position.shelfId);
     if (!(position.slot >= 0 && position.slot < shelf.levels[position.level])) throw new AppError('noSlot');
@@ -224,11 +224,27 @@ export function moveBottle(state, id, position) {
     // Occupied slot: the two bottles swap places.
     if (other && other.id !== id) {
       other.position = bottle.position;
+      delete other.away;
       stamp(other);
     }
   }
   bottle.position = position ? { ...position } : null;
+  delete bottle.away; // whatever moves is in the cellar
   stamp(bottle);
+}
+
+// A bottle that leaves the cellar for a meal, and is not drunk yet. Also corrects the meal. Versions before 0.20 do not know "away": they
+// show the bottle as unplaced.
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ * @param {Fields} meal "day", "place" and "occasion", all optional
+ */
+export function takeAlong(state, id, meal = {}) {
+  const bottle = findNotGone(state, id);
+  const away = { day: typed(meal.day), place: typed(meal.place), occasion: typed(meal.occasion) };
+  if (away.day && !isDay(away.day)) throw new AppError('mealDate');
+  assign(bottle, { position: null, away });
 }
 
 /**
@@ -238,13 +254,16 @@ export function moveBottle(state, id, position) {
  * @param {string} comment
  * @param {string} day such as "2026-12-31"
  * @param {string} occasion
+ * @param {string} place if it was not at home
  */
-export function drinkBottle(state, id, rating = null, comment = '', day = localDay(), occasion = '') {
-  const bottle = findInStock(state, id);
+export function drinkBottle(state, id, rating = null, comment = '', day = localDay(), occasion = '', place = '') {
+  const bottle = findNotGone(state, id);
   Object.assign(bottle, { position: null, consumedAt: consumptionDate(day), rating: rating || null, comment: String(comment).trim(), occasion: String(occasion).trim() });
   // An earlier version can have put in the cellar a bottle that was recorded as drunk elsewhere.
   delete bottle.outside;
   delete bottle.place;
+  delete bottle.away;
+  if (typed(place)) bottle.place = typed(place);
   stamp(bottle);
 }
 
@@ -300,15 +319,17 @@ export function changeGift(state, id, givenTo, occasion, day) {
   assign(findBottle(state, id), { givenTo: String(givenTo).trim() });
 }
 
-// Undoes "drinkBottle" and "giveBottle". The slot may have been taken since: the bottle comes back unplaced.
+// Undoes "drinkBottle", "giveBottle" and "takeAlong". The slot may have been taken since: the bottle comes back unplaced.
 /**
  * @param {Cellar} state
  * @param {string} id
  */
 export function putBack(state, id) {
   const bottle = findBottle(state, id);
-  if (!bottle.consumedAt || isOutside(bottle)) throw new AppError('noBottle');
+  if (!(bottle.consumedAt || isAway(bottle)) || isOutside(bottle)) throw new AppError('noBottle');
   delete bottle.consumedAt;
+  delete bottle.away;
+  delete bottle.place;
   delete bottle.given;
   delete bottle.givenTo;
   delete bottle.occasion;
@@ -335,10 +356,8 @@ export function changeDrinkDate(state, id, day, occasion = findBottle(state, id)
 /** @param {string} day */
 function consumptionDate(day) {
   if (day === localDay()) return now();
-  const date = new Date(`${day}T12:00:00.000Z`);
-  // The last check refuses a day that does not exist, such as February 30.
-  if (Number.isNaN(date.getTime()) || day < '1900' || day > localDay() || date.toISOString().slice(0, 10) !== day) throw new AppError('drinkDate');
-  return date.toISOString();
+  if (!isDay(day) || day < '1900' || day > localDay()) throw new AppError('drinkDate');
+  return `${day}T12:00:00.000Z`;
 }
 
 /**
@@ -532,7 +551,7 @@ function findBottle(state, id) {
  * @param {Cellar} state
  * @param {string} id
  */
-function findInStock(state, id) {
+function findNotGone(state, id) {
   const bottle = findBottle(state, id);
   if (bottle.consumedAt) throw new AppError('alreadyDrunk');
   return bottle;

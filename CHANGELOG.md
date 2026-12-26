@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Added
+
+- A bottle can be taken along to a meal: it leaves its slot, without counting as drunk. After the meal, it is recorded as drunk with the day,
+  the place and the occasion already filled in, given away, or put back in the cellar.
+  ([#164](https://github.com/caveavin/caveavin.github.io/issues/164))
+
 ## 0.19.0 - 2026-12-26
 
 ### Added

@@ -50,6 +50,10 @@ The local copy, the exports and the shared `cave.json` file use the same format,
 - A bottle drunk elsewhere, which never was in the cellar, has the fields of a drunk bottle and `"outside": true`, and optionally `place`.
   Its `position` is `null`. Versions before 0.19 keep both fields without showing them, so they show it as drunk from the cellar. If one of
   them puts it "back" in the cellar, it is then a bottle like the others: without `consumedAt`, `outside` means nothing.
+- A bottle taken along to a meal, and not drunk yet, has `"away": { "day", "place", "occasion" }`, each of them possibly empty, and its `position` is
+  `null`. `day` is such as `2026-12-31`, without a time. `away` means nothing with a `position` or `consumedAt`. Once drunk, the bottle keeps the
+  place in `place`, without `outside`. Versions before 0.20 keep these fields without showing them, so they show the bottle as unplaced. If one of
+  them places it, it is back in the cellar.
 - A deleted record is kept with `deletedAt`, so that another device cannot bring it back. Exports leave these records out:
   importing one never deletes anything.
 - Dates are in UTC, in ISO 8601 format with milliseconds.
