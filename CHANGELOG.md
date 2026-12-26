@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 
 ## Unreleased
 
+### Changed
+
+- The journal has a search and filters of its own: by the wine, but also by place, occasion, dishes, impressions, rating, year, and what became
+  of the bottle. ([#170](https://github.com/caveavin/caveavin.github.io/issues/170))
+
 ## 0.20.0 - 2026-12-26
 
 ### Added
