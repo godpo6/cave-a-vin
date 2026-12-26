@@ -60,9 +60,39 @@ export function freeShelfName(state) {
 /** @param {number} n */
 const shelfName = (n) => (n < 26 ? String.fromCharCode(65 + n) : `E${n + 1}`);
 
-// Bottles as saved, to change them.
+// Whether a bottle was taken along to a meal, and is not drunk yet. An earlier version, which does not know it, shows it as unplaced and
+// can place it: it is then back in the cellar.
+/** @param {Bottle} bottle */
+export const isAway = ({ away, consumedAt, position }) => Boolean(away && !consumedAt && !position);
+
+// The meal a bottle is taken along to, whatever the file holds.
+/**
+ * @param {Bottle} bottle
+ * @returns {Meal}
+ */
+export function awayFor({ away }) {
+  const text = (/** @type {unknown} */ value) => (typeof value === 'string' ? value : '');
+  return { day: isDay(away?.day) ? text(away?.day) : '', place: text(away?.place), occasion: text(away?.occasion) };
+}
+
+// Whether a text is a day that exists, such as "2026-12-31".
+/** @param {unknown} day */
+export function isDay(day) {
+  if (typeof day !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(day)) return false;
+  const date = new Date(`${day}T12:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === day; // February 30 would become a day of March
+}
+
+// The day to suggest when a bottle leaves for good: the one of the meal, unless it is still to come.
+/** @param {Bottle} bottle */
+export function leavingDay(bottle) {
+  const { day } = awayFor(bottle);
+  return day && day < localDay() ? day : localDay();
+}
+
+// Bottles in the cellar as saved, to change them.
 /** @param {Cellar} state */
-export const stored = (state) => state.bottles.filter((b) => !b.deletedAt && !b.consumedAt);
+export const stored = (state) => state.bottles.filter((b) => !b.deletedAt && !b.consumedAt && !isAway(b));
 
 /** @param {Position} position */
 export const slotKey = ({ shelfId, level, slot }) => `${shelfId}/${level}/${slot}`;
@@ -90,6 +120,11 @@ function describe(state, bottles) {
 
 /** @param {Cellar} state */
 export const stock = (state) => describe(state, stored(state));
+
+// The bottles taken along, the next meal first. Those without a day come last.
+/** @param {Cellar} state */
+export const away = (state) => describe(state, state.bottles.filter((b) => !b.deletedAt && isAway(b)))
+  .sort((a, b) => compare(awayFor(a).day || '~', awayFor(b).day || '~') || compare(a.id, b.id));
 
 // Whether a bottle was drunk elsewhere, without ever being in the cellar. An earlier version, which does not know it, can put it in the
 // cellar: it is then a bottle like the others.
@@ -121,10 +156,11 @@ export function bottleFinder(state) {
  */
 export function wines(state) {
   /** @type {Map<string, WineView>} */
-  const views = new Map(state.wines.map((wine) => [wine.id, { wine, stock: [], drunk: [], given: [], outside: [] }]));
+  const views = new Map(state.wines.map((wine) => [wine.id, { wine, stock: [], away: [], drunk: [], given: [], outside: [] }]));
   for (const bottle of stock(state)) views.get(bottle.wineId)?.stock.push(bottle);
+  for (const bottle of away(state)) views.get(bottle.wineId)?.away.push(bottle);
   for (const bottle of history(state)) views.get(bottle.wineId)?.[isOutside(bottle) ? 'outside' : bottle.given ? 'given' : 'drunk'].push(bottle);
-  return [...views.values()].filter((view) => view.stock.length || view.drunk.length || view.given.length || view.outside.length);
+  return [...views.values()].filter((view) => view.stock.length || view.away.length || view.drunk.length || view.given.length || view.outside.length);
 }
 
 // The average of the ratings given, or null.

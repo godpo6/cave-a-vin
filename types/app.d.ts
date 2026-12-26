@@ -24,19 +24,26 @@ type WineDetails = Omit<BottleDetails, 'price' | 'notes' | 'size'>;
 
 interface Wine extends WineDetails { id: string; notes: string; updatedAt: string }
 
+/** The meal a bottle is taken along to. Each text can be empty. The day is such as "2026-12-31". */
+interface Meal { day: string; place: string; occasion: string }
+
 /** A bottle as saved: its name, vintage... are those of its wine. */
 interface Bottle {
   id: string; wineId: string; price: number | null; size?: number | null; notes: string; position: Position | null; updatedAt: string;
   /** When it left the cellar: drunk, or given away if "given" is true. */
   consumedAt?: string; given?: boolean; givenTo?: string; occasion?: string; rating?: number | null; comment?: string; deletedAt?: string;
-  /** Drunk elsewhere, without ever being in the cellar, and where. */
-  outside?: boolean; place?: string;
+  /** Drunk elsewhere, without ever being in the cellar. */
+  outside?: boolean;
+  /** Where it was drunk, if not at home. */
+  place?: string;
+  /** Taken along to a meal, but not drunk yet. Read it with "awayFor". */
+  away?: Partial<Meal>;
 }
 
 /** A bottle as displayed, with the details of its wine. */
 interface BottleView extends Bottle, WineDetails { wineNotes: string }
 
-interface WineView { wine: Wine; stock: BottleView[]; drunk: BottleView[]; given: BottleView[]; outside: BottleView[] }
+interface WineView { wine: Wine; stock: BottleView[]; away: BottleView[]; drunk: BottleView[]; given: BottleView[]; outside: BottleView[] }
 
 /** A wine to buy. "price" is the maximum price. */
 interface Wish extends Omit<BottleDetails, 'drinkFrom' | 'drinkTo' | 'grapes' | 'town' | 'pairings' | 'alcohol' | 'size'> {

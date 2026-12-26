@@ -81,7 +81,7 @@ export function goneMark(bottle) {
 
 // Where, for whom, for what occasion, and the impressions.
 /** @param {Bottle} bottle */
-export const goneDetails = (bottle) => [isOutside(bottle) && bottle.place, bottle.givenTo, bottle.occasion, bottle.comment].filter(Boolean).join(' · ');
+export const goneDetails = (bottle) => [!bottle.given && bottle.place, bottle.givenTo, bottle.occasion, bottle.comment].filter(Boolean).join(' · ');
 
 /** @param {Bottle} bottle */
 function starRating(bottle) {

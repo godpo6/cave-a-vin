@@ -2,7 +2,7 @@
 import { createAlbum } from './album.js';
 import { AppError } from './errors.js';
 import { language, locale, t } from './i18n.js';
-import { address, grapesOf } from './records.js';
+import { address, awayFor, grapesOf } from './records.js';
 import { createStore, deviceStorage } from './store.js';
 import { branches, download, publish, synchronize, synchronizePhotos } from './sync.js';
 import { createSyncer } from './syncer.js';
@@ -66,6 +66,12 @@ export const label = (bottle) => [bottle.name, bottle.vintage].filter(Boolean).j
 export const origin = (wine) => [wine.producer !== wine.name && wine.producer, wine.appellation].filter(Boolean).join(' · ');
 /** @param {Position | null} position */
 export const place = (position) => address(store.state, position) ?? t('plan.unplacedOne');
+// The day, the place and the occasion of the meal a bottle is taken along to.
+/** @param {BottleView} bottle */
+export const mealDetails = (bottle) => {
+  const { day, place: where, occasion } = awayFor(bottle);
+  return [day && formatDay(day), where, occasion].filter(Boolean).join(' · ');
+};
 // The main variety first, one per line.
 /** @param {{ grapes?: unknown }} wine */
 export const formatGrapes = (wine) => grapesOf(wine).map(({ name, percent }) => (percent === null ? name : `${name} ${percent.toLocaleString(locale())} %`)).join('\n');
@@ -84,6 +90,9 @@ export const formatSize = (size) => {
 export const formatRating = (rating) => rating.toLocaleString(locale(), { maximumFractionDigits: 1 });
 /** @param {string} date */
 export const formatDate = (date, year = false) => new Date(date).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: year ? 'numeric' : undefined });
+// A day such as "2026-12-31", which is the same in every time zone.
+/** @param {string} day */
+export const formatDay = (day, year = false) => formatDate(`${day}T12:00:00`, year);
 /** @param {string} date */
 export const formatMonth = (date) => new Date(date).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
 /** @param {Date} date */
