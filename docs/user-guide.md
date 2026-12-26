@@ -32,8 +32,8 @@ Five tabs, at the bottom of the screen on a phone and on the left on a computer:
 
 | Tab | Content |
 |---|---|
-| "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon, and the search |
-| "Wines" | The wines, with their number of bottles in the cellar, consumed, given and drunk elsewhere, their average rating, and the search |
+| "Cellar" | The map of the wine shelves, with the number of bottles and those to drink soon, the bottles taken along, and the search |
+| "Wines" | The wines, with their number of bottles in the cellar, taken along, consumed, given and drunk elsewhere, their average rating, and the search |
 | "Wishes" | The wines you would like to buy |
 | "Journal" | The bottles that left the cellar, drunk or given away, and those drunk elsewhere, by month |
 | "Settings" | Cellar, wine shelves, synchronization, backups, language and "About" |
@@ -102,22 +102,35 @@ Update every device before creating a cellar: an older version of the app only s
 - **Store an unplaced bottle**: tap it, in "Cellar" or in its wine, then "Place in the cellar" and the destination.
   You can also tap an empty slot and pick the bottle from the list.
 - **Take a bottle out of its slot**: tap it, then "Free the slot". It stays in the cellar, under "Unplaced".
-- **Drink**: tap a bottle, then "I drank this bottle". Rating, impressions and occasion are optional. If you drank it another day,
+- **Drink**: tap a bottle, then "I drank this bottle". Rating, impressions, dishes eaten with it and occasion are optional. If you drank it another day,
   change the date. The bottle moves to "Journal".
 - **Give away**: tap a bottle, then "I gave this bottle away". You can note for whom, and for what occasion. The bottle moves to
   "Journal" too, marked "Given": it does not count as consumed, nor in the average rating.
   Update every device: a version before 0.15 shows it as consumed.
-- **Correct**: tap the bottle in "Journal", then "Change the date or occasion", or "Edit the gift".
-- **Undo**: tap the bottle in "Journal", then "Put back in the cellar". It comes back under "Unplaced". Its date, occasion,
-  rating, impressions or the details of the gift are erased.
+- **Correct**: tap the bottle in "Journal", then "Edit the tasting" for the date, place, occasion, rating, dishes and impressions, or "Edit
+  the gift".
+- **Undo**: tap the bottle in "Journal", then "Put back in the cellar". It comes back under "Unplaced". Its date, place, occasion,
+  rating, dishes, impressions or the details of the gift are erased.
 - **Delete**: "Delete" removes a record created by mistake, without counting it as consumed.
+
+### Bottles taken along to a meal
+
+A bottle brought to a meal leaves the cellar before it is drunk.
+
+- **When leaving**: tap the bottle, then "I am taking this bottle along". The day of the meal, the place and the occasion are optional. Its slot
+  becomes free, and it is shown in "Cellar", under "Taken along". It counts neither in the cellar nor as consumed.
+- **After the meal**: tap it, then "I drank this bottle". The day, the place and the occasion are already filled in. Or "I gave this bottle
+  away", if your hosts kept it, or "Put back in the cellar": it comes back under "Unplaced".
+- **Correct**: tap it, then "Edit the meal". Nothing happens by itself once the day has passed.
+
+Update every device: a version before 0.20 shows these bottles as unplaced ones of the cellar.
 
 ### Bottles drunk elsewhere
 
 A bottle drunk at a restaurant, with friends or at a tasting can be kept in the journal, without ever being in the cellar.
 
 - **Record**: in "Journal", tap "Add". Enter the tasting date, the place and the occasion, then the wine, by hand or with a photo of its
-  label, a rating and impressions. Only the name of the wine and the date are required. With several cellars, the bottle goes in the journal of the one shown.
+  label, a rating, impressions and the dishes eaten with it. Only the name of the wine and the date are required. With several cellars, the bottle goes in the journal of the one shown.
 - **Recognize**: it is marked "Elsewhere" in the journal. It counts neither in the cellar nor as consumed, and a wine that was never in the
   cellar is not in "Wines". If the wine is also one of the cellar, its rating counts in the average.
 - **Correct or delete**: tap it in "Journal", then "Edit" or "Delete". A correction is only for this bottle, unless you check the box

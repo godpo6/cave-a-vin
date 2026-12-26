@@ -64,6 +64,7 @@ export function repair(state) {
       taken.add(key);
     } else {
       bottle.position = null;
+      delete bottle.away; // left by an earlier version when it placed the bottle: it was not taken along again
       bottle.updatedAt = after(bottle.updatedAt);
     }
   }

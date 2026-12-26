@@ -49,6 +49,14 @@ def equal(actual, expected):
         raise AssertionError(f'{actual!r} != {expected!r}')
 
 
+def wait_for(condition, what):
+    deadline = time.time() + 12
+    while not condition():
+        if time.time() > deadline:
+            raise AssertionError(f'timed out waiting for: {what}')
+        time.sleep(.1)
+
+
 class Page:
     """The app in a browser, with the helpers above available to scripts."""
 
@@ -159,13 +167,20 @@ def everyday_use(browser):
 
         # The day is today unless another one is chosen, and can be corrected.
         day = "$('dialog [type=date]')"
-        equal(page.js("$('main .drunk').click(); press(\"Modifier la date ou l'occasion\"); const d = new Date(); return [" + day + ".value, " + day + ".max].map((v) => v === [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'))"), [True, True])
+        equal(page.js("$('main .drunk').click(); press('Modifier la dégustation'); const d = new Date(); return [" + day + ".value, " + day + ".max].map((v) => v === [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'))"), [True, True])
         page.js(day + ".value = '2024-02-29'; $('dialog [name=occasion]').value = 'Noël'; press('Enregistrer')")
         equal(page.js("return $('main .drunk').textContent.includes('Noël')"), True)
         equal(page.js("return [$('dialog').open, $('main .section').textContent, $('main .drunk').textContent.includes('29 février')]"), [False, 'février 2024', True])
-        page.js("$('main .drunk').click(); press(\"Modifier la date ou l'occasion\"); " + day + ".value = '2999-01-01'; press('Enregistrer')")
+        page.js("$('main .drunk').click(); press('Modifier la dégustation'); " + day + ".value = '2999-01-01'; press('Enregistrer')")
         equal(page.js("return [$('dialog').open, $('main .section').textContent]"), [True, 'février 2024'])
         page.js("press('Annuler')")
+
+        # So can the rest: the rating, what was eaten with it, and the place.
+        page.js("$('main .drunk').click(); press('Modifier la dégustation'); $('dialog [name=dishes]').value = 'Gigot fictif'; $('dialog [name=place]').value = 'Au jardin'; $('dialog [name=rating][value=\"3\"]').click(); press('Enregistrer')")
+        equal(page.js("return [$('main .drunk small').textContent, $('main .stars').textContent]"), ['29 février · Au jardin · Noël · Gigot fictif', '★★★'])
+        page.js("$('main .drunk').click(); press('Modifier la dégustation')")
+        equal(page.js("return [$('dialog [name=dishes]').value, $('dialog [name=rating]:checked').value]"), ['Gigot fictif', '3'])
+        page.js("$('dialog [name=rating][value=\"4\"]').click(); press('Enregistrer')")
 
         # A bottle given away is in the same list, but is not counted as consumed. The date and the occasion can be corrected.
         page.js("tab('plan'); slot(2).click(); press(\"J'ai offert cette bouteille\"); $('dialog [name=to]').value = 'Camille'; $('dialog [name=occasion]').value = 'Anniversaire'; press('Valider'); tab('history')")
@@ -497,13 +512,6 @@ def several_cellars(browser):
 
     def choose(name):
         page.js(f"tab('plan'); $('#cellar').click(); press({json.dumps(name)})")
-
-    def wait_for(condition, what):
-        deadline = time.time() + 12
-        while not condition():
-            if time.time() > deadline:
-                raise AssertionError(f'timed out waiting for: {what}')
-            time.sleep(.1)
 
     with two_devices() as (hub, first, second):
         page.open(first)
@@ -851,13 +859,6 @@ def wishlist(browser):
     wishes = "tab('wishes'); return [...document.querySelectorAll('.wish')].map(title)"
     more = "const fill = (fields) => { for (const [k, v] of Object.entries(fields)) $(`dialog [name=${k}]`).value = v; };"
 
-    def wait_for(condition, what):
-        deadline = time.time() + 12
-        while not condition():
-            if time.time() > deadline:
-                raise AssertionError(f'timed out waiting for: {what}')
-            time.sleep(.1)
-
     with two_devices() as (hub, first, second):
         def shared():
             return json.loads(base64.b64decode(hub.content)).get('wishes', [])
@@ -928,14 +929,14 @@ def drunk_elsewhere(browser):
         page.js("add(0, { name: 'Vin maison', vintage: 2020, price: 10 });" + SET_UP)
         page.status('Synchronisé', 'the first upload')
         page.js(PHOTO + fill + """tab('history'); $('#add').click(); photo([['Les Trois Chouettes', 80]]);
-          fill({ name: 'Vin du restaurant', vintage: 2019, day: '2024-02-28', place: 'Chez Fictif', occasion: 'Anniversaire', comment: 'Très frais' });
+          fill({ name: 'Vin du restaurant', vintage: 2019, day: '2024-02-28', place: 'Chez Fictif', occasion: 'Anniversaire', dishes: 'Huîtres', comment: 'Très frais' });
           $('dialog [name=rating][value="4"]').click()""")
         equal(page.js("return [$('dialog h2').textContent, Boolean($('dialog [name=quantity]'))]"), ['Bouteille bue hors de la cave', False])
         browser.wait(f"document.querySelector('dialog .choice')?.checkVisibility() && !{SAVE}.disabled", 'the photo to be ready')
         # The day, the place and the occasion come before the photo, which would push them below the screen.
         equal(page.js("return [...document.querySelectorAll('dialog input[name]')].slice(0, 4).map((n) => n.name)"), ['day', 'place', 'occasion', 'name'])
         page.js("press('Enregistrer')")
-        equal(page.js(f"return {rows}"), [['Vin du restaurant 2019', '28 février · Chez Fictif · Anniversaire · Très frais', 'Hors cave', '★★★★']])
+        equal(page.js(f"return {rows}"), [['Vin du restaurant 2019', '28 février · Chez Fictif · Anniversaire · Huîtres · Très frais', 'Hors cave', '★★★★']])
         browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 1", 'the photo to be kept')
 
         # Neither in the cellar, nor among its wines, but it can be chosen again.
@@ -975,6 +976,50 @@ def drunk_elsewhere(browser):
         page.open(first)
         page.js("tab('history')")
         browser.wait("document.querySelectorAll('main .drunk').length === 1", 'the removal on the first device')
+
+
+def taken_along(browser):
+    """A bottle leaves the cellar for a meal, then it is told on the other device what became of it."""
+    page = Page(browser)
+    fill = "const fill = (fields) => { for (const [k, v] of Object.entries(fields)) $(`dialog [name=${k}]`).value = v; };"
+    values = "return ['day', 'place', 'occasion'].map((k) => $(`dialog [name=${k}]`).value)"
+    rows = "[...document.querySelectorAll('main .row')].map((r) => [title(r), r.querySelector('small')?.textContent ?? ''])"
+    with two_devices() as (hub, first, second):
+        page.open(first)
+        page.js("add(0, { name: 'Vin maison', vintage: 2020 }); add(1, { name: 'Vin du dimanche' }); add(2, { name: 'Vin oublié' });" + SET_UP)
+        page.status('Synchronisé', 'the first upload')
+        page.js(fill + "slot(0).click(); press(\"J'emporte cette bouteille\"); fill({ day: '2024-02-28', place: 'Chez Fictif', occasion: 'Dîner' }); press('Valider')")
+        page.js("slot(1).click(); press(\"J'emporte cette bouteille\"); press('Valider')")  # everything is optional
+        page.js("slot(2).click(); press(\"J'emporte cette bouteille\"); press('Valider')")
+        equal(page.js("return [$('dialog').open, slot(0).classList.contains('full')]"), [False, False])
+        page.count(0, 'the cellar without them')
+        equal(page.js(f"return [$('main > .section').textContent, {rows}[0]]"), ['Emportées (3)', ['Vin maison 2020', '28 février · Chez Fictif · Dîner']])
+        equal(page.js("tab('history'); return document.querySelectorAll('main .row').length"), 0)
+        equal(page.js("tab('list'); return [...document.querySelectorAll('main .section, main .amount')].map((n) => n.textContent)"), ['3 emportées'] + ['1 emportée'] * 3)
+
+        shared = lambda: json.loads(base64.b64decode(hub.content))['bottles']
+        wait_for(lambda: sum('away' in b for b in shared()) == 3, 'the bottles taken along to be sent')
+
+        # The meal is already filled in. The place can be corrected, and stays with the bottle.
+        page.open(second)
+        page.js(SET_UP)
+        browser.wait("document.querySelectorAll('main .away').length === 3", 'the bottles on the other device')
+        page.js("press('Vin maison 2020', 'main'); press('Modifier le repas')")
+        equal(page.js(values), ['2024-02-28', 'Chez Fictif', 'Dîner'])
+        page.js(fill + "fill({ place: 'Chez Camille' }); press('Enregistrer'); press('Vin maison 2020', 'main'); press(\"J'ai bu cette bouteille\")")
+        equal(page.js(values), ['2024-02-28', 'Chez Camille', 'Dîner'])
+        page.js("$('dialog [name=rating][value=\"4\"]').click(); $('dialog [name=comment]').value = 'Parfait'; $('dialog [name=dishes]').value = 'Tarte fictive'; press('Valider'); tab('history')")
+        equal(page.js(f"return {rows}"), [['Vin maison 2020', '28 février · Chez Camille · Dîner · Tarte fictive · Parfait']])
+        equal(page.js("return [Boolean($('main .tag')), $('main .stars').textContent]"), [False, '★★★★'])
+
+        # Left to the hosts, or brought back.
+        page.js("tab('plan'); press('Vin du dimanche', 'main'); press(\"J'ai offert cette bouteille\"); $('dialog [name=to]').value = 'Camille'; press('Valider')")
+        page.js("press('Vin oublié', 'main'); press('Remettre en cave')")
+        page.count(1, 'the bottle brought back')
+        equal(page.js(f"return [$('main > .section').textContent, {rows}]"), ['Non rangées (1)', [['Vin oublié', 'Non rangée']]])
+        wait_for(lambda: not any('away' in b for b in shared()), 'the outcome to be sent')
+        page.open(first)
+        browser.wait("document.querySelectorAll('main .bottle').length === 1 && !document.querySelector('main .away')", 'the outcome on the first device')
 
 
 # Draws a fictional label, slightly tilted, and gives it to the form as a photo.
@@ -1417,7 +1462,7 @@ def run(browser_class, scenario, again=''):
     return text if ok else f'{text}\n{reason}', ok
 
 
-SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, updates, wines, two_photos)
+SCENARIOS = (unit_tests, everyday_use, two_phones, restore_earlier_state, several_cellars, damaged_storage, wishlist, drunk_elsewhere, taken_along, updates, wines, two_photos)
 
 
 def main(names):

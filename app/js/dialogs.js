@@ -2,7 +2,7 @@
 
 import { estimate } from './aging.js';
 import { cap, goneDetails, goneMark, group, iconButton, rowText } from './components.js';
-import { album, attempt, cellarNamed, cellarNames, compareNames, errorText, FIRST, formatAlcohol, formatDate, formatGrapes, formatPrice, formatRating, formatSize, label, origin, place, store, tried, ui } from './context.js';
+import { album, attempt, cellarNamed, cellarNames, compareNames, errorText, FIRST, formatAlcohol, formatDate, formatDay, formatGrapes, formatPrice, formatRating, formatSize, label, mealDetails, origin, place, store, tried, ui } from './context.js';
 import { missing, readDetails } from './details.js';
 import { $, button, closeDialog, compact, el, showDialog, toast } from './dom.js';
 import { t } from './i18n.js';
@@ -29,7 +29,7 @@ const drinkingWindow = (wine) => {
 export function openWine(id) {
   const view = records.wines(store.state).find(({ wine }) => wine.id === id);
   if (!view) return; // removed on another device
-  const { wine, stock, drunk, given, outside } = view;
+  const { wine, stock, away, drunk, given, outside } = view;
   const gone = [...drunk, ...given, ...outside].sort((a, b) => compare(b.consumedAt ?? '', a.consumedAt ?? ''));
   const average = records.averageRating([...drunk, ...outside]);
   const placed = stock.filter((b) => b.position).length;
@@ -51,6 +51,9 @@ export function openWine(id) {
     stock.length > 0 && el('h3', { textContent: t('header.count', stock.length) }),
     stock.length > 0 && group(...stock.map((b) => el('button', { type: 'button', className: 'row bottle', onclick: () => openBottle(b) },
       cap(b), rowText(place(b.position), [b.size != null && formatSize(b.size), b.price != null && formatPrice(b.price), b.notes].filter(Boolean).join(' · '))))),
+    away.length > 0 && el('h3', { textContent: t('away.title', away.length) }),
+    away.length > 0 && group(...away.map((b) => el('button', { type: 'button', className: 'row away', onclick: () => openAway(b) },
+      cap(b), rowText(mealDetails(b) || t('away.noMeal'), [b.size != null && formatSize(b.size), b.price != null && formatPrice(b.price), b.notes].filter(Boolean).join(' · '))))),
     gone.length > 0 && el('h3', { textContent: t('history.gone') }),
     gone.length > 0 && group(...gone.map((b) => el('button', { type: 'button', className: 'row drunk', onclick: () => openGone(b) },
       cap(b), rowText(formatDate(b.consumedAt ?? '', true), goneDetails(b)), goneMark(b)))),
@@ -172,10 +175,11 @@ export function openGone(bottle) {
     labelPhotos(bottle.wineId, () => openGone(bottle)),
     terms([
       [bottle.given ? t('gift.date') : outside ? t('outside.date') : t('drink.date'), formatDate(bottle.consumedAt ?? '', true)],
-      [t('outside.place'), outside && bottle.place],
+      [t('outside.place'), !bottle.given && bottle.place],
       [t('drink.rating'), stars && t('drink.stars', stars)],
       [t('gift.to'), bottle.givenTo],
       [t('gone.occasion'), bottle.occasion],
+      [t('drink.dishes'), !bottle.given && bottle.dishes],
       [t('drink.comment'), bottle.comment],
       [t('bottle.size'), bottle.size != null && formatSize(bottle.size)],
       [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
@@ -183,7 +187,7 @@ export function openGone(bottle) {
     ]),
     button(t('wish.add'), () => openWishForm(null, bottle), 'primary wide'),
     wineButton(bottle),
-    !outside && (bottle.given ? button(t('gift.change'), () => openGift(bottle), 'tonal wide') : button(t('drink.change'), () => openDrinkEdit(bottle), 'tonal wide')),
+    !outside && (bottle.given ? button(t('gift.change'), () => openGift(bottle), 'tonal wide') : button(t('drink.change'), () => openDrink(bottle), 'tonal wide')),
     !outside && button(t('gone.putBack'), () => ask(bottle.given ? t('gift.confirmPutBack') : t('drink.confirmPutBack'), t('gone.putBack'), () => {
       if (attempt((state) => cave.putBack(state, bottle.id))) toast(t('gone.isBack'));
     }), 'tonal wide'),
@@ -218,6 +222,7 @@ export function openBottle(bottle) {
     !position && button(t('bottle.place'), move, 'tonal wide'),
     button(t('bottle.drink'), () => openDrink(bottle), 'primary wide'),
     button(t('bottle.give'), () => openGift(bottle), 'tonal wide'),
+    button(t('bottle.takeAlong'), () => openMeal(bottle), 'tonal wide'),
     position && ui.view !== 'plan' && button(t('plan.show'), () => { ui.highlight = bottle.id; closeDialog(); ui.go('plan'); }, 'tonal wide'),
     wineButton(bottle),
     button(t('wish.add'), () => openWishForm(null, bottle), 'tonal wide'),
@@ -230,24 +235,75 @@ export function openBottle(bottle) {
   ]));
 }
 
+// A bottle taken along to a meal: it is drunk, given or brought back.
+/** @param {BottleView} bottle */
+export function openAway(bottle) {
+  const meal = records.awayFor(bottle);
+  showDialog(...compact([
+    heading(label(bottle), origin(bottle)),
+    labelPhotos(bottle.wineId, () => openAway(bottle)),
+    terms([
+      [t('bottle.location'), t('away.one')],
+      [t('away.day'), meal.day && formatDay(meal.day, true)],
+      [t('outside.place'), meal.place],
+      [t('gone.occasion'), meal.occasion],
+      [t('bottle.size'), bottle.size != null && formatSize(bottle.size)],
+      [t('bottle.price'), bottle.price != null && formatPrice(bottle.price)],
+      [t('bottle.notes'), bottle.notes],
+    ]),
+    button(t('bottle.drink'), () => openDrink(bottle), 'primary wide'),
+    button(t('bottle.give'), () => openGift(bottle), 'tonal wide'),
+    button(t('gone.putBack'), () => { if (attempt((state) => cave.putBack(state, bottle.id))) { closeDialog(); toast(t('gone.isBack')); } }, 'tonal wide'),
+    button(t('away.change'), () => openMeal(bottle), 'tonal wide'),
+    wineButton(bottle),
+    el('div', { className: 'tools' },
+      iconButton('edit', t('common.edit'), () => openForm(bottle)),
+      iconButton('remove', t('common.delete'), () => ask(t('bottle.confirmDelete'), t('common.delete'),
+        () => attempt((state) => cave.deleteBottle(state, bottle.id)), 'danger'), 'danger')),
+  ]));
+}
+
+// To take a bottle along, or to correct the meal.
+/** @param {BottleView} bottle */
+function openMeal(bottle) {
+  const meal = records.awayFor(bottle);
+  const day = el('input', { type: 'date', name: 'day', value: meal.day });
+  const where = placeInput(meal.place);
+  const occasion = occasionInput(meal.occasion);
+  const save = (/** @type {Cellar} */ state) => cave.takeAlong(state, bottle.id, { day: day.value, place: where.value, occasion: occasion.value });
+  showDialog(el('form', { onsubmit: (e) => { e.preventDefault(); if (attempt(save)) closeDialog(); } },
+    heading(label(bottle)),
+    el('p', { className: 'help', textContent: t('away.help') }),
+    el('label', { className: 'field', textContent: t('away.day') }, day),
+    el('label', { className: 'field', textContent: t('outside.place') }, where),
+    el('label', { className: 'field', textContent: t('gone.occasion') }, occasion),
+    actions(records.isAway(bottle) ? t('common.save') : t('drink.confirm'))));
+}
+
+// To record a bottle as drunk, or to correct what was told of it.
 /** @param {BottleView} bottle */
 function openDrink(bottle) {
-  const comment = commentInput();
-  const occasion = occasionInput();
-  const day = dayInput(records.localDay());
+  const drunk = Boolean(bottle.consumedAt);
+  const { day, place: where, occasion } = drunk ? { ...bottle, day: records.localDay(new Date(bottle.consumedAt ?? '')) } : { ...records.awayFor(bottle), day: records.leavingDay(bottle) };
   const form = el('form', {
     onsubmit: (e) => {
       e.preventDefault();
-      const rating = Number(new FormData(form).get('rating'));
-      if (attempt((state) => cave.drinkBottle(state, bottle.id, rating, comment.value, day.value, occasion.value))) closeDialog();
+      /** @type {Record<string, any>} */
+      const fields = Object.fromEntries(new FormData(form));
+      const save = (/** @type {Cellar} */ state) => (drunk ? cave.changeDrink(state, bottle.id, fields)
+        : cave.drinkBottle(state, bottle.id, Number(fields.rating), fields.comment, fields.day, fields.occasion, fields));
+      if (attempt(save)) closeDialog();
     },
   },
   heading(label(bottle)),
-  ratingField(),
-  el('label', { className: 'field', textContent: t('drink.comment') }, comment),
-  el('label', { className: 'field', textContent: t('gone.occasion') }, occasion),
-  el('label', { className: 'field', textContent: t('drink.date') }, day),
-  actions(t('drink.confirm')));
+  ratingField(drunk ? records.stars(bottle) : 0),
+  el('label', { className: 'field', textContent: t('drink.comment') }, commentInput(bottle.comment)),
+  dishesField(bottle.dishes),
+  // At home, the place would be one more field for nothing.
+  (drunk || records.isAway(bottle)) && el('label', { className: 'field', textContent: t('outside.place') }, placeInput(where)),
+  el('label', { className: 'field', textContent: t('gone.occasion') }, occasionInput(occasion)),
+  el('label', { className: 'field', textContent: t('drink.date') }, dayInput(day)),
+  actions(drunk ? t('common.save') : t('drink.confirm')));
   showDialog(form);
 }
 
@@ -255,8 +311,8 @@ function openDrink(bottle) {
 /** @param {BottleView} bottle */
 function openGift(bottle) {
   const to = el('input', { name: 'to', value: bottle.givenTo ?? '', autocomplete: 'off' });
-  const occasion = occasionInput(bottle.occasion);
-  const day = dayInput(records.localDay(bottle.consumedAt ? new Date(bottle.consumedAt) : undefined));
+  const occasion = occasionInput(bottle.given ? bottle.occasion : records.awayFor(bottle).occasion);
+  const day = dayInput(bottle.consumedAt ? records.localDay(new Date(bottle.consumedAt)) : records.leavingDay(bottle));
   const save = (/** @type {Cellar} */ state) => (bottle.given ? cave.changeGift : cave.giveBottle)(state, bottle.id, to.value, occasion.value, day.value);
   showDialog(el('form', { onsubmit: (e) => { e.preventDefault(); if (attempt(save)) closeDialog(); } },
     heading(label(bottle)),
@@ -276,24 +332,12 @@ const commentInput = (value = '') => el('textarea', { name: 'comment', rows: 3, 
 
 const occasionInput = (value = '') => el('input', { name: 'occasion', value, autocomplete: 'off' });
 
+const dishesField = (value = '') => el('label', { className: 'field', textContent: t('drink.dishes') }, el('input', { name: 'dishes', value, autocomplete: 'off' }));
+
+const placeInput = (value = '') => el('input', { name: 'place', value, autocomplete: 'off' });
+
 /** @param {string} value */
 const dayInput = (value) => el('input', { type: 'date', name: 'day', value, max: records.localDay(), required: true });
-
-/** @param {BottleView} bottle */
-function openDrinkEdit(bottle) {
-  const occasion = occasionInput(bottle.occasion);
-  const day = dayInput(records.localDay(new Date(bottle.consumedAt ?? '')));
-  showDialog(el('form', {
-    onsubmit: (e) => {
-      e.preventDefault();
-      if (attempt((state) => cave.changeDrinkDate(state, bottle.id, day.value, occasion.value))) closeDialog();
-    },
-  },
-  heading(label(bottle)),
-  el('label', { className: 'field', textContent: t('drink.date') }, day),
-  el('label', { className: 'field', textContent: t('gone.occasion') }, occasion),
-  actions(t('common.save'))));
-}
 
 /**
  * @param {BottleView | null} bottle
@@ -342,12 +386,13 @@ export function openOutside(bottle) {
     before: [
       el('div', { className: 'pair' },
         el('label', { className: 'field', textContent: t('outside.date') }, day),
-        el('label', { className: 'field', textContent: t('outside.place') }, el('input', { name: 'place', value: bottle?.place ?? '', autocomplete: 'off' }))),
+        el('label', { className: 'field', textContent: t('outside.place') }, placeInput(bottle?.place))),
       el('label', { className: 'field', textContent: t('gone.occasion') }, occasionInput(bottle?.occasion)),
     ],
     main: () => [
       ratingField(bottle ? records.stars(bottle) : 0),
       el('label', { className: 'field', textContent: t('drink.comment') }, commentInput(bottle?.comment)),
+      dishesField(bottle?.dishes),
     ],
     more: bottleDetails,
     details: ['grapes', 'price', 'size', ...COMPLETED],

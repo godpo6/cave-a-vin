@@ -45,11 +45,17 @@ The local copy, the exports and the shared `cave.json` file use the same format,
   sizes. They are optional: versions before 0.16 keep them without showing them. A missing size is unknown, not 75 cl.
 - A drunk bottle has `consumedAt`, and optionally `rating` (1 to 5), `comment` and `occasion`. A day chosen by the person, other than today,
   is saved at noon in UTC: devices show the same day from UTC-12 to UTC+11.
-- A bottle given away has the same fields and `"given": true`, and optionally `givenTo`. Versions before 0.15 show it as
+- A drunk bottle can have `dishes`, in free text: what was eaten with it, unlike the `pairings` of its wine, which are advice. It can also have
+  `place`. They are optional: versions before 0.20 keep both without showing them.
+- A bottle given away has the same fields, except these two, and `"given": true`, and optionally `givenTo`. Versions before 0.15 show it as
   drunk, without a rating. Putting a bottle back in the cellar removes all these fields.
 - A bottle drunk elsewhere, which never was in the cellar, has the fields of a drunk bottle and `"outside": true`, and optionally `place`.
   Its `position` is `null`. Versions before 0.19 keep both fields without showing them, so they show it as drunk from the cellar. If one of
   them puts it "back" in the cellar, it is then a bottle like the others: without `consumedAt`, `outside` means nothing.
+- A bottle taken along to a meal, and not drunk yet, has `"away": { "day", "place", "occasion" }`, each of them possibly empty, and its `position` is
+  `null`. `day` is such as `2026-12-31`, without a time. `away` means nothing with a `position` or `consumedAt`. Once drunk, the bottle keeps the
+  place in `place`, without `outside`. Versions before 0.20 keep these fields without showing them, so they show the bottle as unplaced. If one of
+  them places it, it is back in the cellar.
 - A deleted record is kept with `deletedAt`, so that another device cannot bring it back. Exports leave these records out:
   importing one never deletes anything.
 - Dates are in UTC, in ISO 8601 format with milliseconds.
