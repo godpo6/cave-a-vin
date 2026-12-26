@@ -368,7 +368,7 @@ await test('a bottle taken along is then drunk, given or brought back', () => {
   const c = cave.createCellar(1, 8);
   const [a, b, d] = cave.addBottles(c, wine, 3, first(c));
   for (const { id } of [a, b, d]) cave.takeAlong(c, id, dinner);
-  cave.drinkBottle(c, a.id, 5, 'Parfait', '2026-03-07', 'Dîner', ' Chez Camille ');
+  cave.drinkBottle(c, a.id, 5, 'Parfait', '2026-03-07', 'Dîner', { place: ' Chez Camille ' });
   equal([a.away, a.place, a.occasion, a.rating, a.consumedAt, cave.isOutside(a)], [undefined, 'Chez Camille', 'Dîner', 5, '2026-03-07T12:00:00.000Z', false]);
   cave.giveBottle(c, b.id, 'Camille', 'Dîner', '2026-03-07');
   equal([b.away, b.place, b.given], [undefined, undefined, true]);
@@ -391,6 +391,33 @@ await test('the day of the meal is suggested once it has come, and the next meal
   equal(cave.away(c).map((x) => x.id), [d.id, b.id, a.id]);
   // Whatever a file holds, it is only text.
   for (const away of ['x', { day: 3, place: {}, occasion: null }, { day: '2026-02-30' }]) equal(cave.awayFor({ away }), { day: '', place: '', occasion: '' });
+});
+await test('the dishes eaten with a bottle are told and corrected, without changing the advice for its wine', () => {
+  const c = cave.createCellar();
+  const [a, b] = cave.addBottles(c, { ...wine, pairings: 'Fromages' }, 2);
+  cave.drinkBottle(c, a.id, 3, 'Bon', '2026-02-28', 'Noël', { dishes: ' Gigot, gratin ' });
+  equal([a.dishes, 'place' in a, cave.history(c)[0].pairings], ['Gigot, gratin', false, 'Fromages']);
+  const told = { day: '2026-02-28', occasion: 'Noël', rating: '3', comment: 'Bon', dishes: 'Gigot, gratin', place: '' };
+  const before = a.updatedAt;
+  cave.changeDrink(c, a.id, told);
+  equal(a.updatedAt, before); // nothing changed, nothing to send
+  cave.changeDrink(c, a.id, { ...told, day: '2026-03-01', occasion: '', rating: '5', comment: ' Très bon ', dishes: ' Agneau ', place: ' Au jardin ' });
+  equal([a.consumedAt, a.occasion, a.rating, a.comment, a.dishes, a.place, cave.isOutside(a)], ['2026-03-01T12:00:00.000Z', '', 5, 'Très bon', 'Agneau', 'Au jardin', false]);
+  cave.changeDrink(c, a.id, { ...told, rating: '' });
+  equal([a.rating, a.dishes], [null, 'Gigot, gratin']);
+  throws(() => cave.changeDrink(c, b.id, told), 'noBottle'); // still in the cellar
+  cave.putBack(c, a.id);
+  equal([a.dishes, a.place], [undefined, undefined]);
+  // An earlier version, which puts it back, leaves the dishes in it: they are not those of the next meal, nor of a gift.
+  a.dishes = 'Agneau';
+  cave.giveBottle(c, a.id, 'Camille');
+  equal(a.dishes, undefined);
+  throws(() => cave.changeDrink(c, a.id, told), 'noBottle');
+  // Drunk elsewhere.
+  const o = cave.addOutside(c, { ...evening, dishes: ' Huîtres ' });
+  equal(o.dishes, 'Huîtres');
+  cave.changeOutside(c, o.id, { ...evening, dishes: 'Sole' });
+  equal([o.dishes, cave.parseBackup(JSON.stringify(cave.backup(c))).bottles.find((x) => x.id === o.id).dishes], ['Sole', 'Sole']);
 });
 await test('a bottle taken along is kept by backups and merges, and an earlier version can place it', () => {
   const c = cave.createCellar(1, 8);

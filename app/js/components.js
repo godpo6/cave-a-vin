@@ -79,9 +79,9 @@ export function goneMark(bottle) {
   return el('span', { className: 'amount' }, ...compact([el('span', { className: 'tag outside', textContent: t('outside.tag') }), starRating(bottle)]));
 }
 
-// Where, for whom, for what occasion, and the impressions.
+// Where, for whom, for what occasion, with what dishes, and the impressions.
 /** @param {Bottle} bottle */
-export const goneDetails = (bottle) => [!bottle.given && bottle.place, bottle.givenTo, bottle.occasion, bottle.comment].filter(Boolean).join(' · ');
+export const goneDetails = (bottle) => [!bottle.given && bottle.place, bottle.givenTo, bottle.occasion, !bottle.given && bottle.dishes, bottle.comment].filter(Boolean).join(' · ');
 
 /** @param {Bottle} bottle */
 function starRating(bottle) {

@@ -10,6 +10,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versio
 - A bottle can be taken along to a meal: it leaves its slot, without counting as drunk. After the meal, it is recorded as drunk with the day,
   the place and the occasion already filled in, given away, or put back in the cellar.
   ([#164](https://github.com/caveavin/caveavin.github.io/issues/164))
+- The dishes eaten with a bottle can be recorded when it is drunk, from the cellar or elsewhere, and are shown in the journal.
+  ([#165](https://github.com/caveavin/caveavin.github.io/issues/165))
+
+### Changed
+
+- The rating, impressions, dishes and place of a bottle drunk from the cellar can be corrected in the journal, as its date and occasion already could.
+  ([#165](https://github.com/caveavin/caveavin.github.io/issues/165))
 
 ## 0.19.0 - 2026-12-26
 
