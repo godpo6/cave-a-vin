@@ -36,6 +36,8 @@ interface Bottle {
   outside?: boolean;
   /** Where it was drunk, if not at home. */
   place?: string;
+  /** What was eaten with it. Not to be confused with the "pairings" of the wine, which are advice. */
+  dishes?: string;
   /** Taken along to a meal, but not drunk yet. Read it with "awayFor". */
   away?: Partial<Meal>;
 }

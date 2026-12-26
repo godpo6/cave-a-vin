@@ -254,16 +254,18 @@ export function takeAlong(state, id, meal = {}) {
  * @param {string} comment
  * @param {string} day such as "2026-12-31"
  * @param {string} occasion
- * @param {string} place if it was not at home
+ * @param {{ place?: string, dishes?: string }} more where, if it was not at home, and what was eaten with it
  */
-export function drinkBottle(state, id, rating = null, comment = '', day = localDay(), occasion = '', place = '') {
+export function drinkBottle(state, id, rating = null, comment = '', day = localDay(), occasion = '', { place, dishes } = {}) {
   const bottle = findNotGone(state, id);
   Object.assign(bottle, { position: null, consumedAt: consumptionDate(day), rating: rating || null, comment: String(comment).trim(), occasion: String(occasion).trim() });
   // An earlier version can have put in the cellar a bottle that was recorded as drunk elsewhere.
   delete bottle.outside;
   delete bottle.place;
+  delete bottle.dishes;
   delete bottle.away;
   if (typed(place)) bottle.place = typed(place);
+  if (typed(dishes)) bottle.dishes = typed(dishes);
   stamp(bottle);
 }
 
@@ -271,12 +273,12 @@ export function drinkBottle(state, id, rating = null, comment = '', day = localD
 // they show it as a bottle of the cellar that was drunk.
 /**
  * @param {Cellar} state
- * @param {Fields} fields those of a bottle, then "day", "place", "occasion", "rating" and "comment"
+ * @param {Fields} fields those of a bottle, then "day", "place", "occasion", "rating", "comment" and "dishes"
  * @param {string[]} read as for "addBottles"
  */
 export function addOutside(state, fields, read = []) {
   const [bottle] = addBottles(state, fields, 1, null, read);
-  drinkBottle(state, bottle.id, Number(fields.rating), typed(fields.comment), typed(fields.day), typed(fields.occasion));
+  drinkBottle(state, bottle.id, Number(fields.rating), typed(fields.comment), typed(fields.day), typed(fields.occasion), { dishes: typed(fields.dishes) });
   return Object.assign(bottle, { outside: true, place: typed(fields.place) });
 }
 
@@ -289,8 +291,19 @@ export function addOutside(state, fields, read = []) {
 export function changeOutside(state, id, fields, all = false) {
   if (!isOutside(findBottle(state, id))) throw new AppError('noBottle');
   updateBottle(state, id, fields, all);
+  changeDrink(state, id, fields);
+}
+
+// Corrects what is told of a bottle that was drunk, from the cellar or elsewhere.
+/**
+ * @param {Cellar} state
+ * @param {string} id
+ * @param {Fields} fields "day", "place", "occasion", "rating", "comment" and "dishes"
+ */
+export function changeDrink(state, id, fields) {
+  if (findBottle(state, id).given) throw new AppError('noBottle');
   changeDrinkDate(state, id, typed(fields.day), typed(fields.occasion));
-  assign(findBottle(state, id), { place: typed(fields.place), rating: Number(fields.rating) || null, comment: typed(fields.comment) });
+  assign(findBottle(state, id), { place: typed(fields.place), rating: Number(fields.rating) || null, comment: typed(fields.comment), dishes: typed(fields.dishes) });
 }
 
 // Versions before 0.15 do not know "given": they show the bottle as drunk, without a rating.
@@ -330,6 +343,7 @@ export function putBack(state, id) {
   delete bottle.consumedAt;
   delete bottle.away;
   delete bottle.place;
+  delete bottle.dishes;
   delete bottle.given;
   delete bottle.givenTo;
   delete bottle.occasion;

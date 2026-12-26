@@ -167,13 +167,20 @@ def everyday_use(browser):
 
         # The day is today unless another one is chosen, and can be corrected.
         day = "$('dialog [type=date]')"
-        equal(page.js("$('main .drunk').click(); press(\"Modifier la date ou l'occasion\"); const d = new Date(); return [" + day + ".value, " + day + ".max].map((v) => v === [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'))"), [True, True])
+        equal(page.js("$('main .drunk').click(); press('Modifier la dégustation'); const d = new Date(); return [" + day + ".value, " + day + ".max].map((v) => v === [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'))"), [True, True])
         page.js(day + ".value = '2024-02-29'; $('dialog [name=occasion]').value = 'Noël'; press('Enregistrer')")
         equal(page.js("return $('main .drunk').textContent.includes('Noël')"), True)
         equal(page.js("return [$('dialog').open, $('main .section').textContent, $('main .drunk').textContent.includes('29 février')]"), [False, 'février 2024', True])
-        page.js("$('main .drunk').click(); press(\"Modifier la date ou l'occasion\"); " + day + ".value = '2999-01-01'; press('Enregistrer')")
+        page.js("$('main .drunk').click(); press('Modifier la dégustation'); " + day + ".value = '2999-01-01'; press('Enregistrer')")
         equal(page.js("return [$('dialog').open, $('main .section').textContent]"), [True, 'février 2024'])
         page.js("press('Annuler')")
+
+        # So can the rest: the rating, what was eaten with it, and the place.
+        page.js("$('main .drunk').click(); press('Modifier la dégustation'); $('dialog [name=dishes]').value = 'Gigot fictif'; $('dialog [name=place]').value = 'Au jardin'; $('dialog [name=rating][value=\"3\"]').click(); press('Enregistrer')")
+        equal(page.js("return [$('main .drunk small').textContent, $('main .stars').textContent]"), ['29 février · Au jardin · Noël · Gigot fictif', '★★★'])
+        page.js("$('main .drunk').click(); press('Modifier la dégustation')")
+        equal(page.js("return [$('dialog [name=dishes]').value, $('dialog [name=rating]:checked').value]"), ['Gigot fictif', '3'])
+        page.js("$('dialog [name=rating][value=\"4\"]').click(); press('Enregistrer')")
 
         # A bottle given away is in the same list, but is not counted as consumed. The date and the occasion can be corrected.
         page.js("tab('plan'); slot(2).click(); press(\"J'ai offert cette bouteille\"); $('dialog [name=to]').value = 'Camille'; $('dialog [name=occasion]').value = 'Anniversaire'; press('Valider'); tab('history')")
@@ -922,14 +929,14 @@ def drunk_elsewhere(browser):
         page.js("add(0, { name: 'Vin maison', vintage: 2020, price: 10 });" + SET_UP)
         page.status('Synchronisé', 'the first upload')
         page.js(PHOTO + fill + """tab('history'); $('#add').click(); photo([['Les Trois Chouettes', 80]]);
-          fill({ name: 'Vin du restaurant', vintage: 2019, day: '2024-02-28', place: 'Chez Fictif', occasion: 'Anniversaire', comment: 'Très frais' });
+          fill({ name: 'Vin du restaurant', vintage: 2019, day: '2024-02-28', place: 'Chez Fictif', occasion: 'Anniversaire', dishes: 'Huîtres', comment: 'Très frais' });
           $('dialog [name=rating][value="4"]').click()""")
         equal(page.js("return [$('dialog h2').textContent, Boolean($('dialog [name=quantity]'))]"), ['Bouteille bue hors de la cave', False])
         browser.wait(f"document.querySelector('dialog .choice')?.checkVisibility() && !{SAVE}.disabled", 'the photo to be ready')
         # The day, the place and the occasion come before the photo, which would push them below the screen.
         equal(page.js("return [...document.querySelectorAll('dialog input[name]')].slice(0, 4).map((n) => n.name)"), ['day', 'place', 'occasion', 'name'])
         page.js("press('Enregistrer')")
-        equal(page.js(f"return {rows}"), [['Vin du restaurant 2019', '28 février · Chez Fictif · Anniversaire · Très frais', 'Hors cave', '★★★★']])
+        equal(page.js(f"return {rows}"), [['Vin du restaurant 2019', '28 février · Chez Fictif · Anniversaire · Huîtres · Très frais', 'Hors cave', '★★★★']])
         browser.wait("JSON.parse(localStorage.getItem('cave-a-vin')).photos?.length === 1", 'the photo to be kept')
 
         # Neither in the cellar, nor among its wines, but it can be chosen again.
@@ -1001,8 +1008,8 @@ def taken_along(browser):
         equal(page.js(values), ['2024-02-28', 'Chez Fictif', 'Dîner'])
         page.js(fill + "fill({ place: 'Chez Camille' }); press('Enregistrer'); press('Vin maison 2020', 'main'); press(\"J'ai bu cette bouteille\")")
         equal(page.js(values), ['2024-02-28', 'Chez Camille', 'Dîner'])
-        page.js("$('dialog [name=rating][value=\"4\"]').click(); $('dialog [name=comment]').value = 'Parfait'; press('Valider'); tab('history')")
-        equal(page.js(f"return {rows}"), [['Vin maison 2020', '28 février · Chez Camille · Dîner · Parfait']])
+        page.js("$('dialog [name=rating][value=\"4\"]').click(); $('dialog [name=comment]').value = 'Parfait'; $('dialog [name=dishes]').value = 'Tarte fictive'; press('Valider'); tab('history')")
+        equal(page.js(f"return {rows}"), [['Vin maison 2020', '28 février · Chez Camille · Dîner · Tarte fictive · Parfait']])
         equal(page.js("return [Boolean($('main .tag')), $('main .stars').textContent]"), [False, '★★★★'])
 
         # Left to the hosts, or brought back.
